@@ -14,6 +14,7 @@ export SMOKE_TIMEOUT_SECONDS="${SMOKE_TIMEOUT_SECONDS:-30}"
 export SMOKE_PARALLELISM="${SMOKE_PARALLELISM:-10}"
 export SMOKE_SAMPLE_SECONDS="${SMOKE_SAMPLE_SECONDS:-5}"
 export SMOKE_MAX_KEYFRAME_GAP_SECONDS="${SMOKE_MAX_KEYFRAME_GAP_SECONDS:-1.2}"
+export SMOKE_CHECK_SUBSTREAMS="${SMOKE_CHECK_SUBSTREAMS:-auto}"
 
 python3 - <<'PY'
 from __future__ import annotations
@@ -29,6 +30,37 @@ from typing import Any
 
 
 CAMERA_PATHS = tuple(f"cam_{number:02d}" for number in range(1, 51))
+SAMPLE_SUBSTREAM_PATHS = ("cam_01_low", "cam_02_low")
+ALL_SUBSTREAM_PATHS = tuple(f"cam_{number:02d}_low" for number in range(1, 51))
+
+
+@dataclass(frozen=True)
+class StreamExpectation:
+    width: int
+    height: int
+    nominal_frame_rate: int
+    min_frame_rate: float
+    max_frame_rate: float
+    expect_audio: bool
+
+
+MAIN_EXPECTATION = StreamExpectation(
+    width=640,
+    height=480,
+    nominal_frame_rate=15,
+    min_frame_rate=14.5,
+    max_frame_rate=15.5,
+    expect_audio=True,
+)
+
+LOW_EXPECTATION = StreamExpectation(
+    width=480,
+    height=360,
+    nominal_frame_rate=10,
+    min_frame_rate=9.5,
+    max_frame_rate=10.5,
+    expect_audio=False,
+)
 
 
 def configuration_error(message: str) -> None:
@@ -38,6 +70,19 @@ def configuration_error(message: str) -> None:
 
 host = os.environ["RTSP_HOST"]
 port = os.environ["RTSP_PORT"]
+check_substreams = os.environ["SMOKE_CHECK_SUBSTREAMS"].strip().lower()
+if check_substreams not in {"auto", "1", "0", "all"}:
+    configuration_error(
+        "SMOKE_CHECK_SUBSTREAMS must be one of: auto, 1, 0, all"
+    )
+
+probe_targets: list[tuple[str, bool]] = [(path, False) for path in CAMERA_PATHS]
+if check_substreams == "auto":
+    probe_targets.extend((path, True) for path in SAMPLE_SUBSTREAM_PATHS)
+elif check_substreams == "1":
+    probe_targets.extend((path, False) for path in SAMPLE_SUBSTREAM_PATHS)
+elif check_substreams == "all":
+    probe_targets.extend((path, False) for path in ALL_SUBSTREAM_PATHS)
 
 try:
     timeout_seconds = float(os.environ["SMOKE_TIMEOUT_SECONDS"])
@@ -50,9 +95,9 @@ try:
     parallelism = int(os.environ["SMOKE_PARALLELISM"])
 except ValueError:
     configuration_error("SMOKE_PARALLELISM must be an integer")
-if not 1 <= parallelism <= len(CAMERA_PATHS):
+if not 1 <= parallelism <= len(probe_targets):
     configuration_error(
-        f"SMOKE_PARALLELISM must be between 1 and {len(CAMERA_PATHS)}"
+        f"SMOKE_PARALLELISM must be between 1 and {len(probe_targets)}"
     )
 
 try:
@@ -86,6 +131,8 @@ class ProbeResult:
     error: str | None = None
     observed_fps: float | None = None
     maximum_keyframe_gap_seconds: float | None = None
+    skipped: bool = False
+    skip_reason: str | None = None
 
 
 def compact_error(value: str | bytes | None) -> str:
@@ -109,7 +156,14 @@ def stream_description(stream: dict[str, Any]) -> str:
     return f"{stream_type}={codec}"
 
 
-def probe(path: str) -> ProbeResult:
+def is_missing_path_error(stderr: str) -> bool:
+    lowered = stderr.lower()
+    return "404" in lowered or "not found" in lowered
+
+
+def probe(target: tuple[str, bool]) -> ProbeResult:
+    path, optional = target
+    expectation = LOW_EXPECTATION if path.endswith("_low") else MAIN_EXPECTATION
     url = f"rtsp://{host}:{port}/{path}"
     stream_command = [
         "ffprobe",
@@ -143,6 +197,12 @@ def probe(path: str) -> ProbeResult:
         return ProbeResult(path, f"could not run ffprobe: {exc}")
 
     if completed.returncode != 0:
+        if optional and is_missing_path_error(completed.stderr):
+            return ProbeResult(
+                path,
+                skipped=True,
+                skip_reason="substream path not exposed by server",
+            )
         return ProbeResult(
             path,
             f"ffprobe exited {completed.returncode}: {compact_error(completed.stderr)}",
@@ -163,16 +223,19 @@ def probe(path: str) -> ProbeResult:
         for stream in streams
         if isinstance(stream, dict)
     )
-    audio_ok = any(
-        stream.get("codec_type") == "audio" and stream.get("codec_name") == "aac"
+    audio_streams = [
+        stream
         for stream in streams
-        if isinstance(stream, dict)
+        if isinstance(stream, dict) and stream.get("codec_type") == "audio"
+    ]
+    audio_ok = any(
+        stream.get("codec_name") == "aac" for stream in audio_streams
     )
 
     missing: list[str] = []
     if not video_codec_ok:
         missing.append("H264 video")
-    if not audio_ok:
+    if expectation.expect_audio and not audio_ok:
         missing.append("AAC audio")
     if missing:
         observed = ", ".join(
@@ -183,6 +246,12 @@ def probe(path: str) -> ProbeResult:
         return ProbeResult(
             path,
             f"missing {' and '.join(missing)}; observed: {observed or 'no streams'}",
+        )
+    if not expectation.expect_audio and audio_streams:
+        observed = ", ".join(stream_description(stream) for stream in audio_streams)
+        return ProbeResult(
+            path,
+            f"expected video-only substream with no audio; observed: {observed}",
         )
 
     # RTSP SDP metadata can initially expose H.264 as 0x0/90000 or infer an
@@ -248,7 +317,8 @@ def probe(path: str) -> ProbeResult:
     if len(video_frames) < 10:
         return ProbeResult(path, f"received only {len(video_frames)} video frame(s)")
     if any(
-        frame.get("width") != 640 or frame.get("height") != 480
+        frame.get("width") != expectation.width
+        or frame.get("height") != expectation.height
         for frame in video_frames
     ):
         dimensions = sorted(
@@ -259,7 +329,8 @@ def probe(path: str) -> ProbeResult:
         )
         return ProbeResult(
             path,
-            f"expected 640x480 decoded frames; observed {', '.join(dimensions)}",
+            f"expected {expectation.width}x{expectation.height} decoded frames; "
+            f"observed {', '.join(dimensions)}",
         )
 
     timestamps: list[float] = []
@@ -281,11 +352,11 @@ def probe(path: str) -> ProbeResult:
 
     median_period = statistics.median(deltas)
     observed_fps = 1.0 / median_period
-    if not 14.5 <= observed_fps <= 15.5:
+    if not expectation.min_frame_rate <= observed_fps <= expectation.max_frame_rate:
         return ProbeResult(
             path,
-            f"expected 15 fps decoded frames; observed approximately "
-            f"{observed_fps:.3f} fps",
+            f"expected {expectation.nominal_frame_rate} fps decoded frames; "
+            f"observed approximately {observed_fps:.3f} fps",
         )
 
     keyframe_timestamps: list[float] = []
@@ -329,13 +400,19 @@ def probe(path: str) -> ProbeResult:
 
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=parallelism) as executor:
-    # executor.map preserves CAMERA_PATHS order even though probes run in
+    # executor.map preserves probe_targets order even though probes run in
     # parallel, so output and failure diagnostics are deterministic.
-    results = tuple(executor.map(probe, CAMERA_PATHS))
+    results = tuple(executor.map(probe, probe_targets))
 
 failures = tuple(result for result in results if result.error is not None)
+skipped = tuple(result for result in results if result.skipped)
+passed = tuple(
+    result for result in results if result.error is None and not result.skipped
+)
 for result in results:
-    if result.error is None:
+    if result.skipped:
+        print(f"SKIP {result.path}: {result.skip_reason}")
+    elif result.error is None:
         print(
             f"PASS {result.path}: {result.observed_fps:.3f} fps, "
             f"max keyframe gap {result.maximum_keyframe_gap_seconds:.3f}s"
@@ -345,10 +422,16 @@ for result in results:
 
 if failures:
     print(
-        f"smoke test failed: {len(failures)}/{len(CAMERA_PATHS)} path(s) failed",
+        f"smoke test failed: {len(failures)}/{len(probe_targets)} path(s) failed",
         file=sys.stderr,
     )
     raise SystemExit(1)
 
-print(f"smoke test passed: all {len(CAMERA_PATHS)} camera paths are valid")
+if skipped:
+    print(
+        f"smoke test passed: {len(passed)} path(s) valid "
+        f"({len(skipped)} optional substream path(s) skipped)"
+    )
+else:
+    print(f"smoke test passed: all {len(passed)} camera paths are valid")
 PY
