@@ -1,5 +1,8 @@
 # Camera Stream Emulator for Raspberry Pi 5
 
+> [!IMPORTANT]
+> **Active Development Notice:** This test emulator supports [ORNL/oscar](https://github.com/ORNL/oscar), an open-source research and development project from Oak Ridge National Laboratory (ORNL) that is **still under active development**. It is intended strictly for non-operational simulation and testing; please report OSCAR-related issues via [ORNL/oscar Issues](https://github.com/ORNL/oscar/issues).
+
 This deployment presents **50 camera endpoints**, `cam_01` through `cam_50`, from a single Raspberry Pi 5. The two tracked source recordings in `assets/` are normalized once to H.264 at 640x480 and 15 fps with a closed, one-second GOP. At runtime, the publishers copy the prepared video and audio packets instead of decoding and re-encoding them.
 
 The design uses only three containers:
