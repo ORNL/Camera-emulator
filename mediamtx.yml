@@ -1,5 +1,6 @@
-# MediaMTX v1.17.1 configuration for 50 logical camera paths backed by two
-# continuously-looped, packet-copy publishers.
+# MediaMTX v1.17.1 configuration for 50 logical camera paths (main streams
+# cam_01..cam_50 and companion low-bitrate substreams cam_01_low..cam_50_low)
+# backed by four continuously-looped, packet-copy publishers.
 logLevel: info
 logDestinations: [stdout]
 writeQueueSize: 1024
@@ -22,6 +23,12 @@ paths:
     source: publisher
     overridePublisher: false
   source_02:
+    source: publisher
+    overridePublisher: false
+  source_01_low:
+    source: publisher
+    overridePublisher: false
+  source_02_low:
     source: publisher
     overridePublisher: false
   cam_01:
@@ -320,6 +327,306 @@ paths:
     rtspTransport: tcp
   cam_50:
     source: rtsp://127.0.0.1:8554/source_02
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_01_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_02_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_03_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_04_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_05_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_06_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_07_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_08_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_09_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_10_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_11_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_12_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_13_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_14_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_15_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_16_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_17_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_18_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_19_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_20_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_21_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_22_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_23_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_24_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_25_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_26_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_27_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_28_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_29_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_30_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_31_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_32_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_33_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_34_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_35_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_36_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_37_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_38_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_39_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_40_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_41_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_42_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_43_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_44_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_45_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_46_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_47_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_48_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_49_low:
+    source: rtsp://127.0.0.1:8554/source_01_low
+    sourceOnDemand: true
+    sourceOnDemandStartTimeout: 25s
+    sourceOnDemandCloseAfter: 10s
+    rtspTransport: tcp
+  cam_50_low:
+    source: rtsp://127.0.0.1:8554/source_02_low
     sourceOnDemand: true
     sourceOnDemandStartTimeout: 25s
     sourceOnDemandCloseAfter: 10s

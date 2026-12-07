@@ -13,7 +13,7 @@ repository_root="$(cd -- "${script_dir}/.." && pwd)"
 source_dir="${repository_root}/assets"
 prepared_dir="${source_dir}/prepared"
 force_prepare="${FORCE_PREPARE_ASSETS:-0}"
-recipe_version="h264-640x480-15fps-gop15-x264-medium-crf23-aac128k-v1"
+recipe_version="h264-640x480-15fps-gop15-x264-medium-crf23-aac128k-substream-480x360-10fps-gop10-360k-v2"
 recipe_path="${prepared_dir}/.recipe-version"
 
 if [[ "$force_prepare" != 0 && "$force_prepare" != 1 ]]; then
@@ -35,9 +35,11 @@ cleanup() {
 trap cleanup EXIT
 
 prepare_asset() {
-  local name="$1"
-  local source_path="${source_dir}/${name}"
-  local output_path="${prepared_dir}/${name}"
+  local source_name="$1"
+  local output_name="$2"
+  local profile="$3"
+  local source_path="${source_dir}/${source_name}"
+  local output_path="${prepared_dir}/${output_name}"
   local temporary_path
   local current_recipe=""
 
@@ -63,35 +65,66 @@ prepare_asset() {
 
   temporary_path="$(mktemp "${output_path}.tmp.XXXXXX")"
   temporary_files+=("$temporary_path")
-  printf 'normalizing %s -> %s\n' "$source_path" "$output_path"
+  printf 'normalizing (%s) %s -> %s\n' "$profile" "$source_path" "$output_path"
 
-  ffmpeg \
-    -hide_banner \
-    -nostdin \
-    -loglevel warning \
-    -y \
-    -i "$source_path" \
-    -map 0:v:0 \
-    -map '0:a:0?' \
-    -map_metadata -1 \
-    -vf 'scale=640:480:flags=lanczos,setsar=1,fps=15' \
-    -c:v libx264 \
-    -preset medium \
-    -crf 23 \
-    -pix_fmt yuv420p \
-    -profile:v high \
-    -level:v 3.1 \
-    -g 15 \
-    -keyint_min 15 \
-    -sc_threshold 0 \
-    -x264-params 'open-gop=0' \
-    -c:a aac \
-    -b:a 128k \
-    -ar 44100 \
-    -ac 2 \
-    -movflags +faststart \
-    -f mp4 \
-    "$temporary_path"
+  if [[ "$profile" == "main" ]]; then
+    ffmpeg \
+      -hide_banner \
+      -nostdin \
+      -loglevel warning \
+      -y \
+      -i "$source_path" \
+      -map 0:v:0 \
+      -map '0:a:0?' \
+      -map_metadata -1 \
+      -vf 'scale=640:480:flags=lanczos,setsar=1,fps=15' \
+      -c:v libx264 \
+      -preset medium \
+      -crf 23 \
+      -pix_fmt yuv420p \
+      -profile:v high \
+      -level:v 3.1 \
+      -g 15 \
+      -keyint_min 15 \
+      -sc_threshold 0 \
+      -x264-params 'open-gop=0' \
+      -c:a aac \
+      -b:a 128k \
+      -ar 44100 \
+      -ac 2 \
+      -movflags +faststart \
+      -f mp4 \
+      "$temporary_path"
+  elif [[ "$profile" == "low" ]]; then
+    ffmpeg \
+      -hide_banner \
+      -nostdin \
+      -loglevel warning \
+      -y \
+      -i "$source_path" \
+      -map 0:v:0 \
+      -map_metadata -1 \
+      -vf 'scale=480:360:flags=lanczos,setsar=1,fps=10' \
+      -c:v libx264 \
+      -preset medium \
+      -crf 28 \
+      -maxrate 360k \
+      -bufsize 720k \
+      -pix_fmt yuv420p \
+      -profile:v baseline \
+      -level:v 3.0 \
+      -g 10 \
+      -keyint_min 10 \
+      -sc_threshold 0 \
+      -x264-params 'open-gop=0' \
+      -an \
+      -movflags +faststart \
+      -f mp4 \
+      "$temporary_path"
+  else
+    printf 'error: unsupported asset profile: %s\n' "$profile" >&2
+    return 2
+  fi
 
   "${script_dir}/validate-assets.sh" "$temporary_path"
   chmod 0644 "$temporary_path"
@@ -99,8 +132,10 @@ prepare_asset() {
   printf 'prepared asset ready: %s\n' "$output_path"
 }
 
-prepare_asset RPM_1.mp4
-prepare_asset RPM_2.mp4
+prepare_asset RPM_1.mp4 RPM_1.mp4 main
+prepare_asset RPM_2.mp4 RPM_2.mp4 main
+prepare_asset RPM_1.mp4 RPM_1_low.mp4 low
+prepare_asset RPM_2.mp4 RPM_2_low.mp4 low
 
 "${script_dir}/validate-assets.sh"
 recipe_temporary_path="$(mktemp "${recipe_path}.tmp.XXXXXX")"

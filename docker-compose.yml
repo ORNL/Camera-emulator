@@ -91,3 +91,59 @@ services:
       - -f
       - rtsp
       - rtsp://mediamtx:8554/source_02
+
+  publisher-rpm-1-low:
+    <<: *service-defaults
+    image: lscr.io/linuxserver/ffmpeg:8.0.1@sha256:c72eaf699cb104e84c5292ee9b2a65bf3110738dec113d7cfcef02d7bc21b056
+    depends_on:
+      mediamtx:
+        condition: service_started
+    volumes:
+      - ./assets:/assets:ro
+    command:
+      - -hide_banner
+      - -loglevel
+      - warning
+      - -nostdin
+      - -re
+      - -stream_loop
+      - "-1"
+      - -i
+      - /assets/prepared/RPM_1_low.mp4
+      - -map
+      - 0:v:0
+      - "-c"
+      - "copy"
+      - -rtsp_transport
+      - tcp
+      - -f
+      - rtsp
+      - rtsp://mediamtx:8554/source_01_low
+
+  publisher-rpm-2-low:
+    <<: *service-defaults
+    image: lscr.io/linuxserver/ffmpeg:8.0.1@sha256:c72eaf699cb104e84c5292ee9b2a65bf3110738dec113d7cfcef02d7bc21b056
+    depends_on:
+      mediamtx:
+        condition: service_started
+    volumes:
+      - ./assets:/assets:ro
+    command:
+      - -hide_banner
+      - -loglevel
+      - warning
+      - -nostdin
+      - -re
+      - -stream_loop
+      - "-1"
+      - -i
+      - /assets/prepared/RPM_2_low.mp4
+      - -map
+      - 0:v:0
+      - "-c"
+      - "copy"
+      - -rtsp_transport
+      - tcp
+      - -f
+      - rtsp
+      - rtsp://mediamtx:8554/source_02_low

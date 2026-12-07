@@ -17,13 +17,17 @@ else
   asset_paths=(
     "${repository_root}/assets/prepared/RPM_1.mp4"
     "${repository_root}/assets/prepared/RPM_2.mp4"
+    "${repository_root}/assets/prepared/RPM_1_low.mp4"
+    "${repository_root}/assets/prepared/RPM_2_low.mp4"
   )
 fi
 
 python3 - "${asset_paths[@]}" <<'PY'
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
+import re
 import statistics
 import subprocess
 import sys
@@ -32,8 +36,55 @@ from typing import Any
 
 
 MAX_KEYFRAME_GAP_SECONDS = 1.2
-MIN_FPS = 14.5
-MAX_FPS = 15.5
+LOW_MAX_KEYFRAME_GAP_SECONDS = 1.0
+LOW_MAX_BITRATE_KBPS = 450.0
+
+
+@dataclass(frozen=True)
+class ProfileSpec:
+    name: str
+    width: int
+    height: int
+    avg_frame_rate: str
+    nominal_fps: int
+    min_fps: float
+    max_fps: float
+    max_keyframe_gap_seconds: float
+    expect_audio: bool
+    max_bitrate_kbps: float | None
+
+
+MAIN_PROFILE = ProfileSpec(
+    name="main",
+    width=640,
+    height=480,
+    avg_frame_rate="15/1",
+    nominal_fps=15,
+    min_fps=14.5,
+    max_fps=15.5,
+    max_keyframe_gap_seconds=MAX_KEYFRAME_GAP_SECONDS,
+    expect_audio=True,
+    max_bitrate_kbps=None,
+)
+
+LOW_PROFILE = ProfileSpec(
+    name="low",
+    width=480,
+    height=360,
+    avg_frame_rate="10/1",
+    nominal_fps=10,
+    min_fps=9.5,
+    max_fps=10.5,
+    max_keyframe_gap_seconds=LOW_MAX_KEYFRAME_GAP_SECONDS,
+    expect_audio=False,
+    max_bitrate_kbps=LOW_MAX_BITRATE_KBPS,
+)
+
+
+def profile_for_path(path: Path) -> ProfileSpec:
+    if re.search(r"_low(?:\.|$)", path.name):
+        return LOW_PROFILE
+    return MAIN_PROFILE
 
 
 def fail(path: Path, message: str) -> None:
@@ -70,9 +121,11 @@ def timestamp(frame: dict[str, Any]) -> float | None:
 
 
 def validate(path: Path) -> None:
+    profile = profile_for_path(path)
     if not path.is_file():
         fail(path, "prepared asset is missing; run scripts/prepare-assets.sh")
-    if path.stat().st_size == 0:
+    file_size = path.stat().st_size
+    if file_size == 0:
         fail(path, "prepared asset is empty")
 
     metadata = run_probe(
@@ -80,7 +133,7 @@ def validate(path: Path) -> None:
         "-show_entries",
         (
             "stream=index,codec_type,codec_name,width,height,avg_frame_rate,"
-            "r_frame_rate:format=duration"
+            "r_frame_rate:format=duration,bit_rate"
         ),
     )
     streams = metadata.get("streams")
@@ -101,10 +154,17 @@ def validate(path: Path) -> None:
         video.get("height"),
         video.get("avg_frame_rate"),
     )
-    if observed_video != ("h264", 640, 480, "15/1"):
+    expected_video = (
+        "h264",
+        profile.width,
+        profile.height,
+        profile.avg_frame_rate,
+    )
+    if observed_video != expected_video:
         fail(
             path,
-            "expected H.264 640x480 at 15/1 fps; observed "
+            f"expected H.264 {profile.width}x{profile.height} at "
+            f"{profile.avg_frame_rate} fps; observed "
             f"{observed_video[0]} {observed_video[1]}x{observed_video[2]} "
             f"at {observed_video[3]}",
         )
@@ -114,11 +174,20 @@ def validate(path: Path) -> None:
         for stream in streams
         if isinstance(stream, dict) and stream.get("codec_type") == "audio"
     ]
-    if len(audio_streams) != 1 or audio_streams[0].get("codec_name") != "aac":
+    if profile.expect_audio:
+        if len(audio_streams) != 1 or audio_streams[0].get("codec_name") != "aac":
+            observed_audio = ", ".join(
+                str(stream.get("codec_name", "unknown")) for stream in audio_streams
+            ) or "none"
+            fail(path, f"expected one AAC audio stream; observed {observed_audio}")
+    elif audio_streams:
         observed_audio = ", ".join(
             str(stream.get("codec_name", "unknown")) for stream in audio_streams
-        ) or "none"
-        fail(path, f"expected one AAC audio stream; observed {observed_audio}")
+        )
+        fail(
+            path,
+            f"expected video-only substream with no audio; observed {observed_audio}",
+        )
 
     frame_payload = run_probe(
         path,
@@ -134,8 +203,15 @@ def validate(path: Path) -> None:
     frames = [frame for frame in frames if isinstance(frame, dict)]
     if len(frames) < 30:
         fail(path, f"expected at least 30 video frames; observed {len(frames)}")
-    if any(frame.get("width") != 640 or frame.get("height") != 480 for frame in frames):
-        fail(path, "decoded frame dimensions are not consistently 640x480")
+    if any(
+        frame.get("width") != profile.width or frame.get("height") != profile.height
+        for frame in frames
+    ):
+        fail(
+            path,
+            f"decoded frame dimensions are not consistently "
+            f"{profile.width}x{profile.height}",
+        )
 
     timestamps = [value for frame in frames if (value := timestamp(frame)) is not None]
     deltas = [
@@ -147,8 +223,12 @@ def validate(path: Path) -> None:
         fail(path, "not enough timestamps to measure the frame rate")
     median_period = statistics.median(deltas)
     observed_fps = 1.0 / median_period
-    if not MIN_FPS <= observed_fps <= MAX_FPS:
-        fail(path, f"expected 15 fps; measured approximately {observed_fps:.3f} fps")
+    if not profile.min_fps <= observed_fps <= profile.max_fps:
+        fail(
+            path,
+            f"expected {profile.nominal_fps} fps; measured approximately "
+            f"{observed_fps:.3f} fps",
+        )
 
     keyframe_timestamps = [
         value
@@ -167,17 +247,32 @@ def validate(path: Path) -> None:
         container_duration = float(metadata["format"]["duration"])
     except (KeyError, TypeError, ValueError):
         fail(path, "container duration is unavailable")
+    if container_duration <= 0:
+        fail(path, f"container duration must be positive; observed {container_duration}")
+
+    raw_bitrate = metadata["format"].get("bit_rate")
+    try:
+        bitrate_kbps = float(raw_bitrate) / 1000.0
+    except (TypeError, ValueError):
+        bitrate_kbps = (file_size * 8.0) / container_duration / 1000.0
+    if profile.max_bitrate_kbps is not None and bitrate_kbps > profile.max_bitrate_kbps:
+        fail(
+            path,
+            f"total bitrate is {bitrate_kbps:.1f} kbps "
+            f"(limit {profile.max_bitrate_kbps:.1f} kbps)",
+        )
+
     # The next loop starts with the first keyframe. Include that seam in the
     # cadence check because this file is continuously looped with stream copy.
     seam_gap = (
         container_duration - keyframe_timestamps[-1] + keyframe_timestamps[0]
     )
     maximum_gap = max(*keyframe_gaps, seam_gap)
-    if maximum_gap > MAX_KEYFRAME_GAP_SECONDS + 0.001:
+    if maximum_gap > profile.max_keyframe_gap_seconds + 0.001:
         fail(
             path,
             f"maximum keyframe gap is {maximum_gap:.3f}s "
-            f"(limit {MAX_KEYFRAME_GAP_SECONDS:.3f}s, including loop seam)",
+            f"(limit {profile.max_keyframe_gap_seconds:.3f}s, including loop seam)",
         )
 
     first_frame_time = timestamps[0]
@@ -190,7 +285,8 @@ def validate(path: Path) -> None:
         )
 
     print(
-        f"PASS {path}: {observed_fps:.3f} fps, "
+        f"PASS {path}: [{profile.name}] {profile.width}x{profile.height}, "
+        f"{observed_fps:.3f} fps, {bitrate_kbps:.1f} kbps, "
         f"{len(keyframe_timestamps)} keyframes, max gap {maximum_gap:.3f}s"
     )
 
